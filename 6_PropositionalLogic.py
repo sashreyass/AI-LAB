@@ -1,32 +1,21 @@
-# Propositional Logic
-
 from itertools import product
 
-# Logical implication: a => b
+# Helper for logical implication
 def imp(a, b):
     return (not a) or b
 
+# 1. Take symbols from user
+symbols_input = input("Enter propositional symbols separated by commas (e.g., P, Q, R): ")
+symbols = [s.strip() for s in symbols_input.split(",") if s.strip()]
 
-# Propositions
-symbols = ["P", "Q", "R"]
+# 2. Take KB python-like logical expression
+print("\nEnter the Knowledge Base (KB) expression.")
+print("You can use 'm[\'Symbol\']' and standard python logical operators: 'and', 'or', 'not', and the implication helper 'imp(a, b)'.")
+kb_expr_string = input("KB Expression (e.g., imp(m['P'], m['R']) and imp(m['Q'], not m['R'])): ")
 
-
-# Knowledge Base (KB)
-def KB(m):
-    return (
-        imp(m["Q"], m["P"])
-        and imp(m["P"], not m["Q"])
-        and (m["Q"] or m["R"])
-    )
-
-
-# Queries to test
-queries = {
-    "R": lambda m: m["R"],
-    "R => P": lambda m: imp(m["R"], m["P"]),
-    "Q => R": lambda m: imp(m["Q"], m["R"]),
-}
-
+# 3. Take Query python-like logical expression
+query_name = input("\nEnter query name (e.g., P => R): ")
+query_expr_string = input(f"Enter expression for query '{query_name}' (e.g., imp(m['P'], m['R'])): ")
 
 # Generate all truth assignments
 assignments = [
@@ -34,28 +23,34 @@ assignments = [
     for values in product([False, True], repeat=len(symbols))
 ]
 
+# Dynamic KB and Query evaluation functions
+def KB(m):
+    return eval(kb_expr_string, {"imp": imp, "not": lambda x: not x, "m": m})
+
+query_fn = lambda m: eval(query_expr_string, {"imp": imp, "not": lambda x: not x, "m": m})
 
 # Print the truth table
-print("P       Q       R       KB")
-print("-" * 32)
+header = "   ".join(f"{s:<5}" for s in symbols) + "   KB"
+print("\n" + header)
+print("-" * (len(header) + 4))
 
 for m in assignments:
-    print(
-        f"{str(m['P']):<8}"
-        f"{str(m['Q']):<8}"
-        f"{str(m['R']):<8}"
-        f"{str(KB(m)):<8}"
-    )
-
+    row = "   ".join(f"{str(m[s]):<5}" for s in symbols)
+    try:
+        kb_val = KB(m)
+        print(f"{row}   {str(kb_val):<5}")
+    except Exception as e:
+        print(f"Error evaluating KB for assignment {m}: {e}")
+        break
 
 # Check entailment
-print("\nEntailment Results:")
-
-for name, query in queries.items():
+try:
     entails = all(
-        query(m)
+        query_fn(m)
         for m in assignments
         if KB(m)
     )
-
-    print(f"KB entails {name}? {entails}")
+    print(f"\nEntailment Results:")
+    print(f"KB entails {query_name}? {entails}")
+except Exception as e:
+    print(f"\nError evaluating entailment: {e}")
